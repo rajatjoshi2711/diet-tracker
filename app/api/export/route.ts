@@ -1,6 +1,6 @@
-import writeExcelFile from "write-excel-file/node";
 import { listMeals } from "@/lib/db";
-import { dateLabel, dayName, isDate, mealLabel, timeLabel } from "@/lib/meals";
+import { isDate } from "@/lib/meals";
+import { mealsPdf } from "@/lib/pdf";
 import { currentUser } from "@/lib/session";
 
 const fail = (error: string, status: number) => Response.json({ error }, { status });
@@ -18,26 +18,11 @@ export async function GET(request: Request) {
   const meals = await listMeals(user.id, from, to);
   if (meals.length === 0) return fail("या तारखांमध्ये एकही जेवण नोंदवलेले नाही.", 404);
 
-  const header = ["तारीख", "वार", "जेवण", "वेळ", "पदार्थ"].map((value) => ({
-    value,
-    fontWeight: "bold" as const,
-    backgroundColor: "#FFF200",
-  }));
-  const rows = meals.map((m) =>
-    [dateLabel(m.date, true), dayName(m.date), mealLabel(m.type), timeLabel(m.time), m.items.join(", ")].map(
-      (value) => ({ value, type: String, wrap: true, alignVertical: "top" as const }),
-    ),
-  );
-  const file = await writeExcelFile([header, ...rows], {
-    sheet: "जेवण",
-    columns: [{ width: 20 }, { width: 12 }, { width: 18 }, { width: 18 }, { width: 60 }],
-    stickyRowsCount: 1,
-  }).toBuffer();
-
+  const file = await mealsPdf(user.name, from, to, meals);
   return new Response(new Uint8Array(file), {
     headers: {
-      "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-      "Content-Disposition": `attachment; filename="diet-tracker_${from}_${to}.xlsx"`,
+      "Content-Type": "application/pdf",
+      "Content-Disposition": `attachment; filename="diet-tracker_${from}_${to}.pdf"`,
       "Cache-Control": "no-store",
     },
   });

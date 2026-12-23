@@ -12,16 +12,19 @@
     "node": ">=22"
   },
   "dependencies": {
+    "@expo-google-fonts/mukta": "^0.4.1",
+    "@expo-google-fonts/poppins": "^0.4.1",
     "@fontsource/mukta": "^5.3.1",
     "next": "^16.5.3",
+    "pdfkit": "^0.21.0",
     "pg": "^8.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1",
-    "write-excel-file": "^4.1.23"
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
     "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

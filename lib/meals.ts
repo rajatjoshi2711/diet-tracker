@@ -41,6 +41,13 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
+/** Same day some months earlier, or that month's last day when it is shorter. */
+export function monthsBefore(date: string, months: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  const last = new Date(Date.UTC(y, m - months, 0)).getUTCDate();
+  return new Date(Date.UTC(y, m - 1 - months, Math.min(d, last))).toISOString().slice(0, 10);
+}
+
 /** Every unlocked meal from `from` until now, latest first. */
 export function unlockedSlots(now: Now, from: string): Slot[] {
   const slots: Slot[] = [];

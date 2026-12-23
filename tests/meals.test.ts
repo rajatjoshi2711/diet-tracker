@@ -59,3 +59,10 @@ test("Marathi labels", () => {
   assert.equal(m.dayName("2026-12-23"), "बुधवार");
   assert.equal(m.isDate("2026-02-30"), false);
 });
+
+test("going back months handles short months and year ends", () => {
+  assert.equal(m.monthsBefore("2026-12-23", 1), "2026-11-23");
+  assert.equal(m.monthsBefore("2027-03-31", 1), "2027-02-28");
+  assert.equal(m.monthsBefore("2027-01-15", 3), "2026-10-15");
+  assert.equal(m.monthsBefore("2026-08-31", 6), "2026-02-28");
+});

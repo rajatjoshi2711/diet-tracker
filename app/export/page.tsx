@@ -11,7 +11,7 @@ export default async function ExportPage() {
     <>
       <Header userName={user.name} page="export" />
       <main className="page narrow">
-        <ExportForm from={user.joinedOn} today={istNow().date} />
+        <ExportForm joinedOn={user.joinedOn} today={istNow().date} />
       </main>
     </>
   );
