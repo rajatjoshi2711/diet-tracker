@@ -150,3 +150,51 @@ export async function insertMeal(userId: number, meal: Meal): Promise<boolean> {
   );
   return rows[0].saved === 1;
 }
+
+/** Drops typed-in names that no meal uses any more, such as a corrected typo. Starter items stay. */
+async function dropUnusedItems(type: MealType) {
+  await (await getDb()).query(
+    `DELETE FROM items WHERE meal_type = $1 AND usage_count = 0 AND NOT (name = ANY($2::text[]))`,
+    [type, STARTER_ITEMS[type].map((n) => n.normalize("NFC").trim())],
+  );
+}
+
+/** Updates a saved meal and moves usage counts from removed items to added ones. */
+export async function changeMeal(userId: number, meal: Meal): Promise<boolean> {
+  const rows = await (await getDb()).query<{ changed: number }>(
+    `WITH old AS (
+       SELECT id, items FROM meals WHERE user_id = $1 AND meal_date = $2 AND meal_type = $3::text FOR UPDATE
+     ), m AS (
+       UPDATE meals SET eaten_at = $4, items = $5::text[] FROM old WHERE meals.id = old.id RETURNING meals.id
+     ), removed AS (
+       UPDATE items SET usage_count = greatest(usage_count - 1, 0)
+       WHERE meal_type = $3::text
+         AND name IN (SELECT unnest(old.items) FROM old EXCEPT SELECT unnest($5::text[]))
+     ), added AS (
+       INSERT INTO items (meal_type, name, usage_count)
+       SELECT $3::text, n, 1 FROM (SELECT unnest($5::text[]) EXCEPT SELECT unnest(old.items) FROM old) AS t (n)
+       WHERE EXISTS (SELECT 1 FROM old) ORDER BY n
+       ON CONFLICT (meal_type, name) DO UPDATE SET usage_count = items.usage_count + 1
+     )
+     SELECT count(*)::int AS changed FROM m`,
+    [userId, meal.date, meal.type, meal.time, meal.items],
+  );
+  await dropUnusedItems(meal.type);
+  return rows[0].changed === 1;
+}
+
+/** Deletes a saved meal and takes its items out of the usage counts. */
+export async function removeMeal(userId: number, date: string, type: MealType): Promise<boolean> {
+  const rows = await (await getDb()).query<{ removed: number }>(
+    `WITH d AS (
+       DELETE FROM meals WHERE user_id = $1 AND meal_date = $2 AND meal_type = $3::text RETURNING items
+     ), u AS (
+       UPDATE items SET usage_count = greatest(usage_count - 1, 0)
+       WHERE meal_type = $3::text AND name IN (SELECT unnest(d.items) FROM d)
+     )
+     SELECT count(*)::int AS removed FROM d`,
+    [userId, date, type],
+  );
+  await dropUnusedItems(type);
+  return rows[0].removed === 1;
+}

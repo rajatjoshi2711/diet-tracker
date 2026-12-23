@@ -3,9 +3,10 @@
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { MealForm } from "@/app/meal-form";
+import { SavedMeal } from "@/app/saved-meal";
 import type { Meal } from "@/lib/db";
 import {
-  activeSlot, istNow, mealLabel, nextUnlockText, relativeDateLabel, slotKey, timeLabel, toMarathiDigits,
+  activeSlot, istNow, mealLabel, nextUnlockText, relativeDateLabel, slotKey, toMarathiDigits,
   type MealType, type Now, type Slot,
 } from "@/lib/meals";
 
@@ -85,11 +86,10 @@ export function MealList({ cards, items, now }: { cards: Card[]; items: Record<M
                 )}
               </div>
               {meal ? (
-                <div className="done">
-                  <p className="done-title">नोंद झाली, {timeLabel(meal.time)}</p>
-                  <p>{meal.items.join(", ")}</p>
+                <>
+                  <SavedMeal meal={meal} suggestions={items[slot.type]} />
                   <p className="next">{nextUnlockText(now)}</p>
-                </div>
+                </>
               ) : (
                 <KeepOnceOpen open={expanded}>
                   <MealForm

@@ -63,6 +63,14 @@ h3 { font-size: 1.0625rem; font-weight: 600; }
 .done-title { font-weight: 600; }
 .next { margin-top: 16px; }
 
+.saved { border: 1px solid var(--line); margin-top: 12px; }
+.actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+.plain, .danger { min-height: 44px; border-radius: 999px; padding: 0 20px; font-weight: 600; background: none; border: 1px solid var(--black); }
+.danger { background: var(--error); border-color: var(--error); color: var(--white); }
+.wide { width: 100%; margin-top: 10px; }
+.confirm { margin-top: 14px; font-weight: 600; }
+.older { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 16px; color: inherit; font-weight: 600; }
+
 /* Forms */
 .stack { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
 fieldset { border: 0; padding: 0; min-width: 0; }
