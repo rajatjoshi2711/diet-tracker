@@ -1,6 +1,7 @@
 import "server-only";
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { cookies } from "next/headers";
+import { familyLabel } from "@/data/family";
 import { findUser, type User } from "@/lib/db";
 
 const PIN = process.env.APP_PIN || "1234";
@@ -16,7 +17,8 @@ const OPTIONS = {
   sameSite: "lax",
   secure: Boolean(process.env.VERCEL),
   path: "/",
-  maxAge: 60 * 60 * 24 * 365,
+  // Browsers keep cookies for 400 days at most. Saving a meal starts the count again.
+  maxAge: 60 * 60 * 24 * 400,
 } as const;
 
 function same(a: string, b: string): boolean {
@@ -39,12 +41,20 @@ export async function setUser(id: number) {
   (await cookies()).set(USER_COOKIE, String(id), OPTIONS);
 }
 
-export async function clearUser() {
-  (await cookies()).delete(USER_COOKIE);
+export async function renewSession(id: number) {
+  (await cookies()).set(AUTH_COOKIE, TOKEN, OPTIONS);
+  await setUser(id);
+}
+
+export async function logOut() {
+  const jar = await cookies();
+  jar.delete(AUTH_COOKIE);
+  jar.delete(USER_COOKIE);
 }
 
 export async function currentUser(): Promise<User | undefined> {
   if (!(await isLoggedIn())) return undefined;
   const id = (await cookies()).get(USER_COOKIE)?.value ?? "";
-  return /^\d{1,9}$/.test(id) ? findUser(Number(id)) : undefined;
+  const user = /^\d{1,9}$/.test(id) ? await findUser(Number(id)) : undefined;
+  return user && familyLabel(user.name) ? user : undefined;
 }

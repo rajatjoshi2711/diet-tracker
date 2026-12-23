@@ -1,14 +1,14 @@
 import { Header } from "@/app/header";
 import { MealList, type Card } from "@/app/meal-list";
 import { NameScreen, PinScreen } from "@/app/welcome";
-import { listItems, listMeals, listUsers } from "@/lib/db";
+import { listItems, listMeals } from "@/lib/db";
 import { activeSlot, istNow, slotKey, unlockedSlots } from "@/lib/meals";
 import { currentUser, isLoggedIn } from "@/lib/session";
 
 export default async function Home() {
   if (!(await isLoggedIn())) return <PinScreen />;
   const user = await currentUser();
-  if (!user) return <NameScreen users={await listUsers()} />;
+  if (!user) return <NameScreen />;
 
   const now = istNow();
   const [items, meals] = await Promise.all([listItems(), listMeals(user.id, user.joinedOn, now.date)]);

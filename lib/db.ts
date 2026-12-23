@@ -1,4 +1,5 @@
 import "server-only";
+import { FAMILY } from "@/data/family";
 import { STARTER_ITEMS } from "@/data/items";
 import { MEALS, type MealType } from "@/lib/meals";
 
@@ -60,6 +61,15 @@ async function connect(): Promise<Db> {
   }
 
   await db.script(SCHEMA);
+  // Names used to be typed in. Match earlier spellings to the fixed list so their meals carry over.
+  for (const { key, label } of FAMILY) {
+    await db.query(
+      `UPDATE users SET name = $1
+       WHERE id = (SELECT min(id) FROM users WHERE lower(name) = lower($1) OR name = $2)
+         AND NOT EXISTS (SELECT 1 FROM users WHERE name = $1)`,
+      [key, label],
+    );
+  }
   for (const { type } of MEALS) {
     const names = STARTER_ITEMS[type].map((n) => n.normalize("NFC").trim());
     if (names.length === 0) continue;
@@ -89,16 +99,12 @@ export type Meal = { date: string; type: MealType; time: string; items: string[]
 
 const USER_COLUMNS = `id, name, joined_on::text AS "joinedOn"`;
 
-export async function listUsers(): Promise<User[]> {
-  return (await getDb()).query<User>(`SELECT ${USER_COLUMNS} FROM users ORDER BY name`);
-}
-
 export async function findUser(id: number): Promise<User | undefined> {
   return (await (await getDb()).query<User>(`SELECT ${USER_COLUMNS} FROM users WHERE id = $1`, [id]))[0];
 }
 
-/** Returns the existing person when the name is already there. */
-export async function addUser(name: string, today: string): Promise<User> {
+/** Finds the person, or adds them on their first visit. Missed meals count from that day. */
+export async function findOrAddUser(name: string, today: string): Promise<User> {
   const rows = await (await getDb()).query<User>(
     `INSERT INTO users (name, joined_on) VALUES ($1, $2)
      ON CONFLICT (name) DO UPDATE SET name = EXCLUDED.name

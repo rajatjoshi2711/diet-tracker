@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { switchUser } from "@/app/actions";
+import { logOutUser } from "@/app/actions";
+import { familyLabel } from "@/data/family";
 
 export function Header({ userName, page }: { userName: string; page: "home" | "export" }) {
   return (
@@ -10,9 +11,9 @@ export function Header({ userName, page }: { userName: string; page: "home" | "e
           <Link href="/" aria-current={page === "home" ? "page" : undefined}>जेवण</Link>
           <Link href="/export" aria-current={page === "export" ? "page" : undefined}>यादी डाउनलोड</Link>
         </nav>
-        <form action={switchUser} className="who">
-          <span className="who-name">{userName}</span>
-          <button type="submit" aria-label="दुसरी व्यक्ती निवडा">बदला</button>
+        <form action={logOutUser} className="who">
+          <span className="who-name">{familyLabel(userName)}</span>
+          <button type="submit">लॉग आउट</button>
         </form>
       </div>
     </header>

@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { addUser, findUser, insertMeal } from "@/lib/db";
+import { familyLabel } from "@/data/family";
+import { findOrAddUser, insertMeal } from "@/lib/db";
 import { isDate, isMealType, istNow, isUnlocked, MAX_ITEM_LENGTH, MAX_ITEMS, parseItems, toMarathiDigits } from "@/lib/meals";
-import { clearUser, currentUser, isLoggedIn, logIn, setUser } from "@/lib/session";
+import { currentUser, isLoggedIn, logIn, logOut, renewSession, setUser } from "@/lib/session";
 
 export type Result = { error: string } | null;
 
@@ -14,24 +15,14 @@ export async function submitPin(_: Result, form: FormData): Promise<Result> {
   return null;
 }
 
-export async function chooseUser(id: number): Promise<void> {
-  if (!(await isLoggedIn()) || !Number.isInteger(id) || !(await findUser(id))) return;
-  await setUser(id);
+export async function chooseUser(name: string): Promise<void> {
+  if (!(await isLoggedIn()) || !familyLabel(name)) return;
+  await setUser((await findOrAddUser(name, istNow().date)).id);
   revalidatePath("/");
 }
 
-export async function createUser(_: Result, form: FormData): Promise<Result> {
-  if (!(await isLoggedIn())) return { error: "कृपया पुन्हा पिन टाका." };
-  const name = String(form.get("name") ?? "").normalize("NFC").replace(/\s+/g, " ").trim();
-  if (!name) return { error: "कृपया नाव लिहा." };
-  if (name.length > 40) return { error: "कृपया लहान नाव लिहा." };
-  await setUser((await addUser(name, istNow().date)).id);
-  revalidatePath("/");
-  return null;
-}
-
-export async function switchUser(): Promise<void> {
-  await clearUser();
+export async function logOutUser(): Promise<void> {
+  await logOut();
   redirect("/");
 }
 
@@ -52,6 +43,7 @@ export async function saveMeal(input: { date: string; type: string; time: string
     return { error: "एका पदार्थाचे नाव खूप मोठे आहे. पदार्थांमध्ये स्वल्पविराम द्या." };
   }
 
+  await renewSession(user.id);
   const saved = await insertMeal(user.id, { date, type, time, items });
   revalidatePath("/");
   return saved ? null : { error: "हे जेवण आधीच नोंदवले आहे." };

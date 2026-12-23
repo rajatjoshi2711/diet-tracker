@@ -4,6 +4,7 @@ const config: NextConfig = {
   serverExternalPackages: ["pg", "@electric-sql/pglite"],
   poweredByHeader: false,
   agentRules: false,
+  experimental: { agentUpgrade: false },
 };
 
 export default config;

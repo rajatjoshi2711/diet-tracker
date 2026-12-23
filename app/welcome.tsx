@@ -1,8 +1,8 @@
 "use client";
 
 import { useActionState, useTransition } from "react";
-import { chooseUser, createUser, submitPin } from "@/app/actions";
-import type { User } from "@/lib/db";
+import { chooseUser, submitPin } from "@/app/actions";
+import { FAMILY } from "@/data/family";
 
 export function PinScreen() {
   const [result, action, pending] = useActionState(submitPin, null);
@@ -23,27 +23,18 @@ export function PinScreen() {
   );
 }
 
-export function NameScreen({ users }: { users: User[] }) {
-  const [result, action, pending] = useActionState(createUser, null);
+export function NameScreen() {
   const [choosing, startChoosing] = useTransition();
   return (
     <main className="welcome">
-      <h1>तुम्ही कोण आहात?</h1>
-      {users.length > 0 && (
-        <div className="people">
-          {users.map((u) => (
-            <button key={u.id} type="button" disabled={choosing} onClick={() => startChoosing(() => chooseUser(u.id))}>
-              {u.name}
-            </button>
-          ))}
-        </div>
-      )}
-      <form action={action} className="stack">
-        <label htmlFor="name">{users.length > 0 ? "नवीन नाव जोडा" : "तुमचे नाव लिहा"}</label>
-        <input id="name" name="name" maxLength={40} required autoComplete="off" />
-        {result && <p className="error" role="alert">{result.error}</p>}
-        <button className="primary" disabled={pending}>{pending ? "थांबा..." : "नाव जोडा"}</button>
-      </form>
+      <h1>तुमचे नाव निवडा</h1>
+      <div className="people">
+        {FAMILY.map(({ key, label }) => (
+          <button key={key} type="button" disabled={choosing} onClick={() => startChoosing(() => chooseUser(key))}>
+            {label}
+          </button>
+        ))}
+      </div>
     </main>
   );
 }
