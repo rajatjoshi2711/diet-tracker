@@ -1,7 +1,7 @@
 import "server-only";
-import { FAMILY } from "@/data/family";
+import { FAMILY, familyLabel } from "@/data/family";
 import { STARTER_ITEMS } from "@/data/items";
-import { MEALS, type MealType } from "@/lib/meals";
+import { groupSharedMeals, MEALS, type MealType, type SharedMeal } from "@/lib/meals";
 
 type Row = Record<string, unknown>;
 type Db = {
@@ -121,6 +121,18 @@ export async function listMeals(userId: number, from: string, to: string): Promi
      ORDER BY meal_date, array_position(ARRAY['breakfast', 'lunch', 'dinner'], meal_type)`,
     [userId, from, to],
   );
+}
+
+/** What the rest of the family logged, by meal. */
+export async function listSharedMeals(userId: number, from: string, to: string): Promise<Map<string, SharedMeal[]>> {
+  const rows = await (await getDb()).query<Meal & { name: string }>(
+    `SELECT u.name, m.meal_date::text AS date, m.meal_type AS type, to_char(m.eaten_at, 'HH24:MI') AS time, m.items
+     FROM meals m JOIN users u ON u.id = m.user_id
+     WHERE m.user_id <> $1 AND m.meal_date BETWEEN $2 AND $3 AND u.name = ANY($4::text[])
+     ORDER BY m.created_at`,
+    [userId, from, to, FAMILY.map((p) => p.key)],
+  );
+  return groupSharedMeals(rows.map((r) => ({ ...r, name: familyLabel(r.name) ?? r.name })));
 }
 
 /** Item names per meal, most used first across everyone. */

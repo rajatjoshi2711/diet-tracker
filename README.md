@@ -6,6 +6,7 @@ A Marathi web app for a family to record three meals a day: नाश्ता, 
 
 - Meals unlock at 7 am, 12 pm and 6 pm IST. The home page shows the active meal, then every missed meal, latest first.
 - Each meal has a वेळ (time) and पदार्थ (items). Up to 15 suggested items appear as tags, most used first across everyone. Newly typed items join the list for that meal.
+- If a family member already logged a meal, others can log the same meal, copy it and edit, or enter their own.
 - Saved meals can be edited or deleted on the नोंदी page. A deleted meal returns to the missed list.
 - Each person can download their meals between two dates as a PDF, using quick ranges or a calendar.
 - Everyone enters the same PIN, then picks their name from a fixed list ([`data/family.ts`](data/family.ts)). They stay logged in on that device until they log out.

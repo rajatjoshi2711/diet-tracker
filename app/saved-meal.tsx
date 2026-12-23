@@ -15,7 +15,7 @@ export function SavedMeal({ meal, suggestions }: { meal: Meal; suggestions: stri
   if (mode === "edit") {
     return (
       <>
-        <MealForm slot={{ date: meal.date, type: meal.type }} suggestions={suggestions} saved={meal} defaultTime={null} onSaved={() => setMode("view")} />
+        <MealForm slot={{ date: meal.date, type: meal.type }} suggestions={suggestions} initial={meal} editing defaultTime={null} onSaved={() => setMode("view")} />
         <button type="button" className="plain wide" onClick={() => setMode("view")}>रद्द करा</button>
       </>
     );

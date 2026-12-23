@@ -2,12 +2,12 @@
 
 import { useRouter } from "next/navigation";
 import { Fragment, useEffect, useState, type ReactNode } from "react";
-import { MealForm } from "@/app/meal-form";
+import { MealEntry } from "@/app/meal-entry";
 import { SavedMeal } from "@/app/saved-meal";
 import type { Meal } from "@/lib/db";
 import {
   activeSlot, istNow, mealLabel, nextUnlockText, relativeDateLabel, slotKey, toMarathiDigits,
-  type MealType, type Now, type Slot,
+  joinNames, type MealType, type Now, type SharedMeal, type Slot,
 } from "@/lib/meals";
 
 /** Builds the form on first open, then keeps it so typed text survives closing. */
@@ -17,7 +17,7 @@ function KeepOnceOpen({ open, children }: { open: boolean; children: ReactNode }
   return opened || open ? <div hidden={!open}>{children}</div> : null;
 }
 
-export type Card = { slot: Slot; active: boolean; meal?: Meal };
+export type Card = { slot: Slot; active: boolean; meal?: Meal; shared: SharedMeal[] };
 
 export function MealList({ cards, items, now }: { cards: Card[]; items: Record<MealType, string[]>; now: Now }) {
   const router = useRouter();
@@ -66,7 +66,7 @@ export function MealList({ cards, items, now }: { cards: Card[]; items: Record<M
         </section>
       )}
       {!hasActive && heading}
-      {cards.map(({ slot, active, meal }) => {
+      {cards.map(({ slot, active, meal, shared }) => {
         const key = slotKey(slot);
         const label = mealLabel(slot.type);
         const day = relativeDateLabel(slot.date, now.date);
@@ -78,6 +78,9 @@ export function MealList({ cards, items, now }: { cards: Card[]; items: Record<M
                 <div>
                   {active ? <h1>{label}</h1> : <h3>{label}</h3>}
                   <p className="day">{day}</p>
+                  {!active && !expanded && shared.length > 0 && (
+                    <p className="logged-by">{joinNames([...new Set(shared.flatMap((m) => m.names))])} यांनी नोंदवले आहे</p>
+                  )}
                 </div>
                 {!active && (
                   <button type="button" className="toggle" aria-expanded={expanded} onClick={() => setOpen(expanded ? null : key)}>
@@ -92,8 +95,9 @@ export function MealList({ cards, items, now }: { cards: Card[]; items: Record<M
                 </>
               ) : (
                 <KeepOnceOpen open={expanded}>
-                  <MealForm
+                  <MealEntry
                     slot={slot}
+                    shared={shared}
                     suggestions={items[slot.type]}
                     defaultTime={active && slot.date === now.date ? now : null}
                     onSaved={() => {

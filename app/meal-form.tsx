@@ -9,14 +9,21 @@ const HOURS = Array.from({ length: 24 }, (_, i) => (i + 4) % 24);
 const MINUTES = Array.from({ length: 12 }, (_, i) => i * 5);
 const pad = (n: number) => String(n).padStart(2, "0");
 
-type Props = { slot: Slot; suggestions: string[]; defaultTime: Now | null; saved?: { time: string; items: string[] }; onSaved: () => void };
+type Props = {
+  slot: Slot; suggestions: string[]; defaultTime: Now | null;
+  /** Content to start from. */
+  initial?: { time: string; items: string[] };
+  /** True when changing a meal that is already saved. */
+  editing?: boolean;
+  onSaved: () => void;
+};
 
-export function MealForm({ slot, suggestions, defaultTime, saved, onSaved }: Props) {
+export function MealForm({ slot, suggestions, defaultTime, initial, editing, onSaved }: Props) {
   const id = useId();
-  const [hour, setHour] = useState(saved ? saved.time.slice(0, 2) : defaultTime ? pad(defaultTime.hour) : "");
-  const [minute, setMinute] = useState(saved ? saved.time.slice(3) : defaultTime ? pad(Math.floor(defaultTime.minute / 5) * 5) : "00");
+  const [hour, setHour] = useState(initial ? initial.time.slice(0, 2) : defaultTime ? pad(defaultTime.hour) : "");
+  const [minute, setMinute] = useState(initial ? initial.time.slice(3) : defaultTime ? pad(Math.floor(defaultTime.minute / 5) * 5) : "00");
   // The closing comma marks the last item as complete, so clicking a tag never replaces it.
-  const [text, setText] = useState(saved ? `${saved.items.join(", ")}, ` : "");
+  const [text, setText] = useState(initial ? `${initial.items.join(", ")}, ` : "");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const tags = visibleSuggestions(suggestions, text);
@@ -26,7 +33,7 @@ export function MealForm({ slot, suggestions, defaultTime, saved, onSaved }: Pro
     setError("");
     start(async () => {
       try {
-        const result = await (saved ? updateMeal : saveMeal)({ ...slot, time: hour && `${hour}:${minute}`, text });
+        const result = await (editing ? updateMeal : saveMeal)({ ...slot, time: hour && `${hour}:${minute}`, text });
         if (result) setError(result.error);
         else onSaved();
       } catch {

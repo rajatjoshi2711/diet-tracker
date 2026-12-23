@@ -71,6 +71,14 @@ h3 { font-size: 1.0625rem; font-weight: 600; }
 .confirm { margin-top: 14px; font-weight: 600; }
 .older { display: flex; align-items: center; justify-content: center; min-height: 48px; margin-top: 16px; color: inherit; font-weight: 600; }
 
+.choices { display: grid; gap: 14px; margin-top: 18px; }
+.choices .wide, .shared .wide { margin-top: 0; }
+.shared { display: grid; gap: 4px; background: var(--white); border: 1px solid var(--black); border-radius: 10px; padding: 14px; }
+.shared .primary { margin-top: 10px; }
+.shared .wide { margin-top: 6px; }
+.logged-by { font-size: 0.875rem; font-weight: 600; }
+.back { background: none; border: 0; padding: 0; min-height: 44px; margin-top: 10px; font-weight: 600; text-decoration: underline; text-align: start; }
+
 /* Forms */
 .stack { display: flex; flex-direction: column; gap: 18px; margin-top: 18px; }
 fieldset { border: 0; padding: 0; min-width: 0; }

@@ -66,3 +66,11 @@ test("going back months handles short months and year ends", () => {
   assert.equal(m.monthsBefore("2027-01-15", 3), "2026-10-15");
   assert.equal(m.monthsBefore("2026-08-31", 6), "2026-02-28");
 });
+
+test("shared meals group people who ate the same thing", () => {
+  const row = (name: string, items: string[], time = "13:00") => ({ name, date: "2026-12-23", type: "lunch" as const, time, items });
+  const map = m.groupSharedMeals([row("गौरी", ["पोळी", "ताक"]), row("रजत", ["ताक", "पोळी"]), row("इरावती", ["पोळी"])]);
+  assert.deepEqual(map.get("2026-12-23:lunch")?.map((e) => e.names), [["गौरी", "रजत"], ["इरावती"]]);
+  assert.equal(m.joinNames(["गौरी", "रजत", "इरावती"]), "गौरी, रजत आणि इरावती");
+  assert.equal(m.joinNames(["गौरी"]), "गौरी");
+});

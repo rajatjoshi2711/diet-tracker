@@ -104,6 +104,27 @@ export function relativeDateLabel(date: string, today: string): string {
 
 const clean = (v: string) => v.normalize("NFC").replace(/\s+/g, " ").trim();
 
+/** A meal other family members logged. People with the same time and items share one entry. */
+export type SharedMeal = { names: string[]; time: string; items: string[] };
+
+export function groupSharedMeals(rows: (Slot & { name: string; time: string; items: string[] })[]): Map<string, SharedMeal[]> {
+  const result = new Map<string, SharedMeal[]>();
+  for (const { name, date, type, time, items } of rows) {
+    const key = slotKey({ date, type });
+    const entries = result.get(key) ?? [];
+    const content = [...items].sort().join();
+    const same = entries.find((e) => e.time === time && [...e.items].sort().join() === content);
+    if (same) same.names.push(name);
+    else entries.push({ names: [name], time, items });
+    result.set(key, entries);
+  }
+  return result;
+}
+
+/** "गौरी", "गौरी आणि रजत", "गौरी, रजत आणि इरावती" */
+export const joinNames = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} आणि ${names[names.length - 1]}`;
+
 /** Splits comma separated text into unique, tidy item names. */
 export function parseItems(text: string): string[] {
   return [...new Set(text.split(/[,\n]/).map(clean).filter(Boolean))];

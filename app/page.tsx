@@ -1,7 +1,7 @@
 import { Header } from "@/app/header";
 import { MealList, type Card } from "@/app/meal-list";
 import { NameScreen, PinScreen } from "@/app/welcome";
-import { listItems, listMeals } from "@/lib/db";
+import { listItems, listMeals, listSharedMeals } from "@/lib/db";
 import { activeSlot, istNow, slotKey, unlockedSlots } from "@/lib/meals";
 import { currentUser, isLoggedIn } from "@/lib/session";
 
@@ -11,13 +11,20 @@ export default async function Home() {
   if (!user) return <NameScreen />;
 
   const now = istNow();
-  const [items, meals] = await Promise.all([listItems(), listMeals(user.id, user.joinedOn, now.date)]);
+  const [items, meals, shared] = await Promise.all([
+    listItems(),
+    listMeals(user.id, user.joinedOn, now.date),
+    listSharedMeals(user.id, user.joinedOn, now.date),
+  ]);
   const logged = new Map(meals.map((m) => [slotKey(m), m]));
   const activeKey = slotKey(activeSlot(now));
 
   // Latest first, so the active meal leads and every missed meal follows.
   const cards: Card[] = unlockedSlots(now, user.joinedOn)
-    .map((slot) => ({ slot, active: slotKey(slot) === activeKey, meal: logged.get(slotKey(slot)) }))
+    .map((slot) => {
+      const key = slotKey(slot);
+      return { slot, active: key === activeKey, meal: logged.get(key), shared: shared.get(key) ?? [] };
+    })
     .filter((c) => c.active || !c.meal);
 
   return (
