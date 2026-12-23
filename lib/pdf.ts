@@ -1,6 +1,6 @@
 import path from "node:path";
 import PDFDocument from "pdfkit";
-import { familyLabel } from "../data/family.ts";
+import { FAMILY, familyLabel } from "../data/family.ts";
 import type { Meal } from "./db.ts";
 import { dateLabel, dayName, MEALS, timeLabel, toMarathiDigits } from "./meals.ts";
 
@@ -22,7 +22,27 @@ type Weight = "regular" | "bold";
 const fontFile = (family: string, file: string) =>
   path.join(process.cwd(), "node_modules/@expo-google-fonts", family, file);
 
-export async function mealsPdf(userName: string, from: string, to: string, meals: Meal[]): Promise<Buffer> {
+type Row = { date: string; name: string; meals: Meal[] };
+
+/** One row per day and person, by date and then in family list order. */
+function toRows(meals: (Meal & { name: string })[]): Row[] {
+  const rows = new Map<string, Row>();
+  for (const meal of meals) {
+    const key = `${meal.date}|${meal.name}`;
+    const row = rows.get(key) ?? { date: meal.date, name: meal.name, meals: [] };
+    row.meals.push(meal);
+    rows.set(key, row);
+  }
+  const rank = (name: string) => FAMILY.findIndex((p) => p.key === name);
+  return [...rows.values()].sort((a, b) => a.date.localeCompare(b.date) || rank(a.name) - rank(b.name));
+}
+
+/** `title` heads the first page. `family` adds a name column for several people. */
+export async function mealsPdf(
+  { title, family, from, to, meals }: {
+    title: string; family: boolean; from: string; to: string; meals: (Meal & { name: string })[];
+  },
+): Promise<Buffer> {
   const regular = fontFile("poppins", "400Regular/Poppins_400Regular.ttf");
   const doc = new PDFDocument({
     size: "A4",
@@ -96,13 +116,16 @@ export async function mealsPdf(userName: string, from: string, to: string, meals
   const bottom = doc.page.height - MARGIN - FOOTER;
   const inner = pageWidth - MARGIN * 2;
   const dateWidth = 76;
-  const mealWidth = (inner - dateWidth) / 3;
-  const columnX = (i: number) => MARGIN + dateWidth + i * mealWidth;
+  const nameX = MARGIN + dateWidth;
+  const nameWidth = family ? 50 : 0;
+  const mealWidth = (inner - dateWidth - nameWidth) / 3;
+  const columnX = (i: number) => nameX + nameWidth + i * mealWidth;
   let y = 0;
 
   const tableHead = () => {
     doc.rect(MARGIN, y, inner, 22).fill(YELLOW);
     draw("तारीख", MARGIN + PAD, y + 15, "bold", 9.5, BLACK);
+    if (family) draw("नाव", nameX + PAD, y + 15, "bold", 9.5, BLACK);
     MEALS.forEach((m, i) => draw(m.label, columnX(i) + PAD, y + 15, "bold", 9.5, BLACK));
     y += 22;
   };
@@ -114,40 +137,49 @@ export async function mealsPdf(userName: string, from: string, to: string, meals
   doc.circle(MARGIN + 17, 32, 9.5).fill(ORANGE);
   draw("Diet Tracker", MARGIN + 46, 30, "bold", 19, YELLOW);
   draw("जेवणाची नोंद", MARGIN + 46, 48, "regular", 10.5, "#FFFFFF");
-  drawRight(familyLabel(userName) ?? userName, pageWidth - MARGIN, 30, "bold", 14, "#FFFFFF");
+  drawRight(title, pageWidth - MARGIN, 30, "bold", 14, "#FFFFFF");
   drawRight(`${dateLabel(from, true)} ते ${dateLabel(to, true)}`, pageWidth - MARGIN, 48, "regular", 10, "#FFFFFF");
   y = 78;
   tableHead();
 
-  // One row per day, one column per meal
-  const manyYears = from.slice(0, 4) !== to.slice(0, 4);
-  const days = new Map<string, Meal[]>();
-  for (const meal of meals) days.set(meal.date, [...(days.get(meal.date) ?? []), meal]);
+  const nextPage = () => {
+    doc.addPage();
+    doc.rect(0, 0, pageWidth, 8).fill(BLACK);
+    doc.rect(0, 8, pageWidth, 2).fill(ORANGE);
+    y = 20;
+    tableHead();
+  };
+  const top = 42;
+  const heightOf = (lines: number) => lines * LEADING + ROW_PAD * 2;
 
-  for (const [date, dayMeals] of days) {
+  const manyYears = from.slice(0, 4) !== to.slice(0, 4);
+  const rows = toRows(meals).map((row) => {
     const cells = MEALS.map(({ type }) => {
-      const meal = dayMeals.find((m) => m.type === type);
+      const meal = row.meals.find((m) => m.type === type);
       return meal && { time: timeLabel(meal.time), lines: wrap(meal.items.join(", "), mealWidth - PAD * 2) };
     });
-    // Very long meals continue on the next page instead of running off this one.
-    const total = Math.max(2, ...cells.map((c) => (c ? c.lines.length + 1 : 1)));
+    return { ...row, cells, total: Math.max(2, ...cells.map((c) => (c ? c.lines.length + 1 : 1))) };
+  });
+
+  rows.forEach(({ date, name, cells, total }, index) => {
+    const firstOfDay = rows[index - 1]?.date !== date;
+    const lastOfDay = rows[index + 1]?.date !== date;
     let done = 0;
     while (done < total) {
       const room = Math.floor((bottom - y - ROW_PAD * 2) / LEADING);
+      // Very long meals continue on the next page instead of running off this one.
       if (room < Math.min(total - done, 20)) {
-        doc.addPage();
-        doc.rect(0, 0, pageWidth, 8).fill(BLACK);
-        doc.rect(0, 8, pageWidth, 2).fill(ORANGE);
-        y = 20;
-        tableHead();
+        nextPage();
         continue;
       }
       const count = Math.min(total - done, room);
       const base = (i: number) => y + ROW_PAD + 9 + i * LEADING;
-      if (done === 0) {
+      // The date is repeated when a day carries on to a new page.
+      if ((firstOfDay && done === 0) || y === top) {
         draw(dateLabel(date), MARGIN + PAD, base(0), "bold", BODY, BLACK);
         draw(manyYears ? `${dayName(date)}, ${toMarathiDigits(date.slice(0, 4))}` : dayName(date), MARGIN + PAD, base(1), "regular", 8, MUTED);
       }
+      if (family && done === 0) draw(familyLabel(name) ?? name, nameX + PAD, base(0), "bold", BODY, BLACK);
       cells.forEach((cell, c) => {
         const all = cell ? [cell.time, ...cell.lines] : ["-"];
         all.slice(done, done + count).forEach((line, i) => {
@@ -156,10 +188,13 @@ export async function mealsPdf(userName: string, from: string, to: string, meals
         });
       });
       done += count;
-      y += count * LEADING + ROW_PAD * 2;
-      doc.moveTo(MARGIN, y).lineTo(MARGIN + inner, y).lineWidth(0.6).strokeColor(LINE).stroke();
+      y += heightOf(count);
+      // Lines between people start after the date, so each day reads as one block.
+      const dayEnds = lastOfDay && done === total;
+      doc.moveTo(dayEnds ? MARGIN : nameX, y).lineTo(MARGIN + inner, y)
+        .lineWidth(family && dayEnds ? 1 : 0.6).strokeColor(family && dayEnds ? MUTED : LINE).stroke();
     }
-  }
+  });
 
   // Footers need the final page count, so they go on last.
   const { count } = doc.bufferedPageRange();

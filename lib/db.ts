@@ -123,15 +123,31 @@ export async function listMeals(userId: number, from: string, to: string): Promi
   );
 }
 
-/** What the rest of the family logged, by meal. */
-export async function listSharedMeals(userId: number, from: string, to: string): Promise<Map<string, SharedMeal[]>> {
-  const rows = await (await getDb()).query<Meal & { name: string }>(
+export type FamilyMeal = Meal & { name: string };
+
+/** Meals of everyone on the family list, optionally leaving one person out. */
+export async function listFamilyMeals(from: string, to: string, exceptUserId = 0): Promise<FamilyMeal[]> {
+  return (await getDb()).query<FamilyMeal>(
     `SELECT u.name, m.meal_date::text AS date, m.meal_type AS type, to_char(m.eaten_at, 'HH24:MI') AS time, m.items
      FROM meals m JOIN users u ON u.id = m.user_id
      WHERE m.user_id <> $1 AND m.meal_date BETWEEN $2 AND $3 AND u.name = ANY($4::text[])
-     ORDER BY m.created_at`,
-    [userId, from, to, FAMILY.map((p) => p.key)],
+     ORDER BY m.meal_date, m.created_at`,
+    [exceptUserId, from, to, FAMILY.map((p) => p.key)],
   );
+}
+
+/** The day the first family member joined. */
+export async function familySince(): Promise<string | null> {
+  const rows = await (await getDb()).query<{ since: string | null }>(
+    `SELECT min(joined_on)::text AS since FROM users WHERE name = ANY($1::text[])`,
+    [FAMILY.map((p) => p.key)],
+  );
+  return rows[0].since;
+}
+
+/** What the rest of the family logged, by meal. */
+export async function listSharedMeals(userId: number, from: string, to: string): Promise<Map<string, SharedMeal[]>> {
+  const rows = await listFamilyMeals(from, to, userId);
   return groupSharedMeals(rows.map((r) => ({ ...r, name: familyLabel(r.name) ?? r.name })));
 }
 

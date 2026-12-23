@@ -4,15 +4,24 @@ import { useState } from "react";
 import { DatePicker } from "@/app/export/date-picker";
 import { addDays, monthsBefore } from "@/lib/meals";
 
-export function ExportForm({ joinedOn, today }: { joinedOn: string; today: string }) {
+const LIFETIME = "सुरुवातीपासून";
+type Scope = "me" | "family";
+const SCOPES: { id: Scope; label: string }[] = [
+  { id: "me", label: "फक्त माझी" },
+  { id: "family", label: "संपूर्ण कुटुंबाची" },
+];
+
+export function ExportForm({ joinedOn, familySince, today }: { joinedOn: string; familySince: string; today: string }) {
+  const [scope, setScope] = useState<Scope>("me");
+  const since = (s: Scope) => (s === "family" ? familySince : joinedOn);
   const presets = [
     { label: "मागील १ आठवडा", from: addDays(today, -6) },
     { label: "मागील १ महिना", from: monthsBefore(today, 1) },
     { label: "मागील ३ महिने", from: monthsBefore(today, 3) },
     { label: "मागील ६ महिने", from: monthsBefore(today, 6) },
-    { label: "सुरुवातीपासून", from: joinedOn },
+    { label: LIFETIME, from: since(scope) },
   ];
-  const [preset, setPreset] = useState<string | null>("सुरुवातीपासून");
+  const [preset, setPreset] = useState<string | null>(LIFETIME);
   const [from, setFrom] = useState(joinedOn);
   const [to, setTo] = useState(today);
   const [open, setOpen] = useState<"from" | "to" | null>(null);
@@ -31,7 +40,7 @@ export function ExportForm({ joinedOn, today }: { joinedOn: string; today: strin
     setBusy(true);
     setStatus({});
     try {
-      const res = await fetch(`/api/export?from=${from}&to=${to}`);
+      const res = await fetch(`/api/export?from=${from}&to=${to}&scope=${scope}`);
       if (!res.ok) {
         const body = await res.json().catch(() => null);
         setStatus({ error: body?.error ?? "यादी तयार झाली नाही. पुन्हा प्रयत्न करा." });
@@ -40,7 +49,7 @@ export function ExportForm({ joinedOn, today }: { joinedOn: string; today: strin
       const url = URL.createObjectURL(await res.blob());
       const a = document.createElement("a");
       a.href = url;
-      a.download = `diet-tracker_${from}_${to}.pdf`;
+      a.download = `diet-tracker${scope === "family" ? "-family" : ""}_${from}_${to}.pdf`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
       setStatus({ ok: "PDF डाउनलोड झाली." });
@@ -54,8 +63,24 @@ export function ExportForm({ joinedOn, today }: { joinedOn: string; today: strin
   return (
     <section className="card active">
       <h1>जेवणाची यादी</h1>
-      <p className="day">कालावधी निवडा आणि तुमच्या जेवणाची यादी PDF मध्ये मिळवा.</p>
+      <p className="day">कोणाची यादी हवी आणि कोणता कालावधी ते निवडा. यादी PDF मध्ये मिळेल.</p>
       <form className="stack" onSubmit={download}>
+        <fieldset className="scope">
+          <legend>कोणाची यादी?</legend>
+          {SCOPES.map((s) => (
+            <label key={s.id}>
+              <input
+                type="radio" name="scope" checked={scope === s.id}
+                onChange={() => {
+                  setScope(s.id);
+                  if (preset === LIFETIME) setFrom(since(s.id));
+                  setStatus({});
+                }}
+              />
+              {s.label}
+            </label>
+          ))}
+        </fieldset>
         <div className="tags presets" role="group" aria-label="कालावधी">
           {presets.map((p) => (
             <button
