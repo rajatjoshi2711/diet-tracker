@@ -1,0 +1,40 @@
+# Diet Tracker
+
+A Marathi web app for a family to record three meals a day: नाश्ता, दुपारचे जेवण and रात्रीचे जेवण.
+
+## What it does
+
+- Meals unlock at 7 am, 12 pm and 6 pm IST. The home page shows the active meal, then every missed meal, latest first.
+- Each meal has a वेळ (time) and पदार्थ (items). Up to 15 suggested items appear as tags, most used first across everyone. Newly typed items join the list for that meal.
+- Each person can download their meals between two dates as an Excel file.
+- Everyone enters the same PIN, then picks or adds their name once per device.
+
+Missed meals are counted from the day a person's name is added.
+
+## Starter items
+
+Edit [`data/items.ts`](data/items.ts) and deploy. Items already in the database keep their usage counts. Removing a name from the file does not remove it from the database.
+
+## Run on your computer
+
+Needs Node.js 22 or later.
+
+```
+npm install
+npm run dev
+```
+
+Open http://localhost:3000. Without `DATABASE_URL`, data is stored in a local embedded database in `.data/`.
+
+Run the tests with `npm test`.
+
+## Deploy on Vercel
+
+1. Import this repository in Vercel.
+2. In the project's Storage tab, create a Neon Postgres database and connect it. This sets `DATABASE_URL`.
+3. Optional: set `APP_PIN` to use a PIN other than 1234. Changing it logs everyone out.
+4. Redeploy. Tables are created on the first visit.
+
+## Security note
+
+The default PIN is in this repository, and anyone with the PIN can open any person's meals. If the app has a public address, set a different `APP_PIN`.
