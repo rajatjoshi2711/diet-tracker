@@ -1,7 +1,7 @@
 import "server-only";
 import { FAMILY, familyLabel } from "@/data/family";
 import { STARTER_ITEMS } from "@/data/items";
-import { groupSharedMeals, MEALS, type MealType, type SharedMeal } from "@/lib/meals";
+import { groupSharedMeals, MEALS, type MealType, type Quantities, type Quantity, type SharedMeal } from "@/lib/meals";
 
 type Row = Record<string, unknown>;
 type Db = {
@@ -33,6 +33,7 @@ const SCHEMA = `
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (user_id, meal_date, meal_type)
   );
+  ALTER TABLE meals ADD COLUMN IF NOT EXISTS quantities JSONB NOT NULL DEFAULT '{}';
 `;
 
 async function connect(): Promise<Db> {
@@ -95,7 +96,7 @@ function getDb(): Promise<Db> {
 }
 
 export type User = { id: number; name: string; joinedOn: string };
-export type Meal = { date: string; type: MealType; time: string; items: string[] };
+export type Meal = { date: string; type: MealType; time: string; items: string[]; quantities: Quantities };
 
 const USER_COLUMNS = `id, name, joined_on::text AS "joinedOn"`;
 
@@ -116,7 +117,7 @@ export async function findOrAddUser(name: string, today: string): Promise<User> 
 
 export async function listMeals(userId: number, from: string, to: string): Promise<Meal[]> {
   return (await getDb()).query<Meal>(
-    `SELECT meal_date::text AS date, meal_type AS type, to_char(eaten_at, 'HH24:MI') AS time, items
+    `SELECT meal_date::text AS date, meal_type AS type, to_char(eaten_at, 'HH24:MI') AS time, items, quantities
      FROM meals WHERE user_id = $1 AND meal_date BETWEEN $2 AND $3
      ORDER BY meal_date, array_position(ARRAY['breakfast', 'lunch', 'dinner'], meal_type)`,
     [userId, from, to],
@@ -128,7 +129,7 @@ export type FamilyMeal = Meal & { name: string };
 /** Meals of everyone on the family list, optionally leaving one person out. */
 export async function listFamilyMeals(from: string, to: string, exceptUserId = 0): Promise<FamilyMeal[]> {
   return (await getDb()).query<FamilyMeal>(
-    `SELECT u.name, m.meal_date::text AS date, m.meal_type AS type, to_char(m.eaten_at, 'HH24:MI') AS time, m.items
+    `SELECT u.name, m.meal_date::text AS date, m.meal_type AS type, to_char(m.eaten_at, 'HH24:MI') AS time, m.items, m.quantities
      FROM meals m JOIN users u ON u.id = m.user_id
      WHERE m.user_id <> $1 AND m.meal_date BETWEEN $2 AND $3 AND u.name = ANY($4::text[])
      ORDER BY m.meal_date, m.created_at`,
@@ -161,12 +162,23 @@ export async function listItems(): Promise<Record<MealType, string[]>> {
   return result;
 }
 
+/** The quantity this person last entered for each item, in any meal. */
+export async function listLastQuantities(userId: number): Promise<Quantities> {
+  const rows = await (await getDb()).query<{ item: string; quantity: Quantity }>(
+    `SELECT DISTINCT ON (q.key) q.key AS item, q.value AS quantity
+     FROM meals m, jsonb_each(m.quantities) q WHERE m.user_id = $1
+     ORDER BY q.key, m.created_at DESC, m.id DESC`,
+    [userId],
+  );
+  return Object.fromEntries(rows.map((r) => [r.item, r.quantity]));
+}
+
 /** Saves the meal and counts its items in one statement. False when that meal already exists. */
 export async function insertMeal(userId: number, meal: Meal): Promise<boolean> {
   const rows = await (await getDb()).query<{ saved: number }>(
     `WITH m AS (
-       INSERT INTO meals (user_id, meal_date, meal_type, eaten_at, items)
-       VALUES ($1, $2, $3::text, $4, $5::text[])
+       INSERT INTO meals (user_id, meal_date, meal_type, eaten_at, items, quantities)
+       VALUES ($1, $2, $3::text, $4, $5::text[], $6::jsonb)
        ON CONFLICT DO NOTHING RETURNING id
      ), i AS (
        INSERT INTO items (meal_type, name, usage_count)
@@ -174,7 +186,7 @@ export async function insertMeal(userId: number, meal: Meal): Promise<boolean> {
        ON CONFLICT (meal_type, name) DO UPDATE SET usage_count = items.usage_count + 1
      )
      SELECT count(*)::int AS saved FROM m`,
-    [userId, meal.date, meal.type, meal.time, meal.items],
+    [userId, meal.date, meal.type, meal.time, meal.items, JSON.stringify(meal.quantities)],
   );
   return rows[0].saved === 1;
 }
@@ -193,7 +205,7 @@ export async function changeMeal(userId: number, meal: Meal): Promise<boolean> {
     `WITH old AS (
        SELECT id, items FROM meals WHERE user_id = $1 AND meal_date = $2 AND meal_type = $3::text FOR UPDATE
      ), m AS (
-       UPDATE meals SET eaten_at = $4, items = $5::text[] FROM old WHERE meals.id = old.id RETURNING meals.id
+       UPDATE meals SET eaten_at = $4, items = $5::text[], quantities = $6::jsonb FROM old WHERE meals.id = old.id RETURNING meals.id
      ), removed AS (
        UPDATE items SET usage_count = greatest(usage_count - 1, 0)
        WHERE meal_type = $3::text
@@ -205,7 +217,7 @@ export async function changeMeal(userId: number, meal: Meal): Promise<boolean> {
        ON CONFLICT (meal_type, name) DO UPDATE SET usage_count = items.usage_count + 1
      )
      SELECT count(*)::int AS changed FROM m`,
-    [userId, meal.date, meal.type, meal.time, meal.items],
+    [userId, meal.date, meal.type, meal.time, meal.items, JSON.stringify(meal.quantities)],
   );
   await dropUnusedItems(meal.type);
   return rows[0].changed === 1;

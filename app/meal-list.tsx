@@ -7,7 +7,7 @@ import { SavedMeal } from "@/app/saved-meal";
 import type { Meal } from "@/lib/db";
 import {
   activeSlot, istNow, mealLabel, nextUnlockText, relativeDateLabel, slotKey, toMarathiDigits,
-  joinNames, type MealType, type Now, type SharedMeal, type Slot,
+  joinNames, type MealType, type Now, type Quantities, type SharedMeal, type Slot,
 } from "@/lib/meals";
 
 /** Builds the form on first open, then keeps it so typed text survives closing. */
@@ -19,7 +19,9 @@ function KeepOnceOpen({ open, children }: { open: boolean; children: ReactNode }
 
 export type Card = { slot: Slot; active: boolean; meal?: Meal; shared: SharedMeal[] };
 
-export function MealList({ cards, items, now }: { cards: Card[]; items: Record<MealType, string[]>; now: Now }) {
+type Props = { cards: Card[]; items: Record<MealType, string[]>; lastQuantities: Quantities; now: Now };
+
+export function MealList({ cards, items, lastQuantities, now }: Props) {
   const router = useRouter();
   const [open, setOpen] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
@@ -90,7 +92,7 @@ export function MealList({ cards, items, now }: { cards: Card[]; items: Record<M
               </div>
               {meal ? (
                 <>
-                  <SavedMeal meal={meal} suggestions={items[slot.type]} />
+                  <SavedMeal meal={meal} suggestions={items[slot.type]} lastQuantities={lastQuantities} />
                   <p className="next">{nextUnlockText(now)}</p>
                 </>
               ) : (
@@ -99,6 +101,7 @@ export function MealList({ cards, items, now }: { cards: Card[]; items: Record<M
                     slot={slot}
                     shared={shared}
                     suggestions={items[slot.type]}
+                    lastQuantities={lastQuantities}
                     defaultTime={active && slot.date === now.date ? now : null}
                     onSaved={() => {
                       setNotice(`${label} (${day}) नोंदवले.`);

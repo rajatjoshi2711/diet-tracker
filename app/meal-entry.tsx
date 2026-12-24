@@ -3,12 +3,17 @@
 import { useState, useTransition } from "react";
 import { saveMeal } from "@/app/actions";
 import { MealForm } from "@/app/meal-form";
-import { joinNames, timeLabel, type Now, type SharedMeal, type Slot } from "@/lib/meals";
+import {
+  itemsLabel, joinNames, mealContentKey, timeLabel, toQuantityInput, type Now, type Quantities, type SharedMeal, type Slot,
+} from "@/lib/meals";
 
-type Props = { slot: Slot; shared: SharedMeal[]; suggestions: string[]; defaultTime: Now | null; onSaved: () => void };
+type Props = {
+  slot: Slot; shared: SharedMeal[]; suggestions: string[]; lastQuantities: Quantities; defaultTime: Now | null;
+  onSaved: () => void;
+};
 
 /** Entry for one meal. When family members already logged it, offers to copy theirs first. */
-export function MealEntry({ slot, shared, suggestions, defaultTime, onSaved }: Props) {
+export function MealEntry({ slot, shared, suggestions, lastQuantities, defaultTime, onSaved }: Props) {
   const [choosing, setChoosing] = useState(shared.length > 0);
   // `id` changes with each choice, which starts the form afresh with that choice's content.
   const [form, setForm] = useState<{ id: string; initial?: SharedMeal } | null>(shared.length > 0 ? null : { id: "own" });
@@ -26,7 +31,8 @@ export function MealEntry({ slot, shared, suggestions, defaultTime, onSaved }: P
     start(async () => {
       setError("");
       try {
-        const result = await saveMeal({ ...slot, time: meal.time, text: meal.items.join(", ") });
+        const quantities = Object.fromEntries(Object.entries(meal.quantities).map(([i, q]) => [i, toQuantityInput(q)]));
+        const result = await saveMeal({ ...slot, time: meal.time, text: meal.items.join(", "), quantities });
         if (result) setError(result.error);
         else onSaved();
       } catch {
@@ -39,12 +45,12 @@ export function MealEntry({ slot, shared, suggestions, defaultTime, onSaved }: P
       {showChoices && (
         <div className="choices">
           {shared.map((meal) => {
-            const id = `${meal.time}|${meal.items.join("|")}`;
+            const id = mealContentKey(meal);
             return (
               <div key={id} className="shared" role="group" aria-label={`${joinNames(meal.names)} यांचे जेवण`}>
                 <p className="done-title">{joinNames(meal.names)} यांनी हे जेवण नोंदवले आहे</p>
                 <p>{timeLabel(meal.time)}</p>
-                <p>{meal.items.join(", ")}</p>
+                <p>{itemsLabel(meal.items, meal.quantities)}</p>
                 <button type="button" className="primary" disabled={pending} onClick={() => copy(meal)}>
                   {pending ? "जतन होत आहे..." : "माझेही हेच जेवण"}
                 </button>
@@ -69,7 +75,7 @@ export function MealEntry({ slot, shared, suggestions, defaultTime, onSaved }: P
           )}
           <MealForm
             key={form.id} slot={slot} suggestions={suggestions} initial={form.initial}
-            defaultTime={defaultTime} onSaved={onSaved}
+            defaultTime={defaultTime} lastQuantities={lastQuantities} onSaved={onSaved}
           />
         </div>
       )}

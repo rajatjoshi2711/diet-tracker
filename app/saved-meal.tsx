@@ -4,10 +4,12 @@ import { useState, useTransition } from "react";
 import { deleteMeal } from "@/app/actions";
 import { MealForm } from "@/app/meal-form";
 import type { Meal } from "@/lib/db";
-import { timeLabel } from "@/lib/meals";
+import { itemsLabel, timeLabel, type Quantities } from "@/lib/meals";
 
 /** A recorded meal with its edit and delete options. */
-export function SavedMeal({ meal, suggestions }: { meal: Meal; suggestions: string[] }) {
+export function SavedMeal(
+  { meal, suggestions, lastQuantities }: { meal: Meal; suggestions: string[]; lastQuantities: Quantities },
+) {
   const [mode, setMode] = useState<"view" | "edit" | "delete">("view");
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
@@ -15,7 +17,10 @@ export function SavedMeal({ meal, suggestions }: { meal: Meal; suggestions: stri
   if (mode === "edit") {
     return (
       <>
-        <MealForm slot={{ date: meal.date, type: meal.type }} suggestions={suggestions} initial={meal} editing defaultTime={null} onSaved={() => setMode("view")} />
+        <MealForm
+          slot={{ date: meal.date, type: meal.type }} suggestions={suggestions} lastQuantities={lastQuantities}
+          initial={meal} editing defaultTime={null} onSaved={() => setMode("view")}
+        />
         <button type="button" className="plain wide" onClick={() => setMode("view")}>रद्द करा</button>
       </>
     );
@@ -35,7 +40,7 @@ export function SavedMeal({ meal, suggestions }: { meal: Meal; suggestions: stri
   return (
     <div className="done">
       <p className="done-title">नोंद झाली, {timeLabel(meal.time)}</p>
-      <p>{meal.items.join(", ")}</p>
+      <p>{itemsLabel(meal.items, meal.quantities)}</p>
       {mode === "delete" ? (
         <div role="group" aria-label="नोंद हटवा">
           <p className="confirm">ही नोंद कायमची हटवायची का? हे जेवण पुन्हा राहिलेल्या यादीत दिसेल.</p>

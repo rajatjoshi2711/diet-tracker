@@ -68,9 +68,37 @@ test("going back months handles short months and year ends", () => {
 });
 
 test("shared meals group people who ate the same thing", () => {
-  const row = (name: string, items: string[], time = "13:00") => ({ name, date: "2026-12-23", type: "lunch" as const, time, items });
+  const row = (name: string, items: string[], quantities: m.Quantities = {}, time = "13:00") => ({ name, date: "2026-12-23", type: "lunch" as const, time, items, quantities });
   const map = m.groupSharedMeals([row("गौरी", ["पोळी", "ताक"]), row("रजत", ["ताक", "पोळी"]), row("इरावती", ["पोळी"])]);
   assert.deepEqual(map.get("2026-12-23:lunch")?.map((e) => e.names), [["गौरी", "रजत"], ["इरावती"]]);
+  const two = { पोळी: { amount: 2, unit: "नग" } };
+  const differing = m.groupSharedMeals([row("गौरी", ["पोळी"], two), row("रजत", ["पोळी"]), row("इरावती", ["पोळी"], two)]);
+  assert.deepEqual(differing.get("2026-12-23:lunch")?.map((e) => e.names), [["गौरी", "इरावती"], ["रजत"]]);
   assert.equal(m.joinNames(["गौरी", "रजत", "इरावती"]), "गौरी, रजत आणि इरावती");
   assert.equal(m.joinNames(["गौरी"]), "गौरी");
+});
+
+test("amounts accept Marathi and Latin digits, and nothing unusable", () => {
+  assert.equal(m.parseAmount("१.५"), 1.5);
+  assert.equal(m.parseAmount(" 2 "), 2);
+  assert.equal(m.parseAmount(".5"), 0.5);
+  assert.equal(m.parseAmount("  "), null);
+  for (const bad of ["0", "०.०", "-1", "1000", "1.234", "दोन", "1,5", "."]) assert.equal(m.parseAmount(bad), NaN, bad);
+});
+
+test("quantities are optional, checked, and limited to the meal's items", () => {
+  const nag = (amount: string) => ({ amount, unit: "नग" });
+  assert.deepEqual(m.readQuantities(["पोळी", "ताक", "constructor"], { पोळी: nag("२"), ताक: nag(""), भात: nag("1") }), {
+    पोळी: { amount: 2, unit: "नग" },
+  });
+  assert.ok("error" in m.readQuantities(["पोळी"], { पोळी: nag("abc") }));
+  assert.ok("error" in m.readQuantities(["पोळी"], { पोळी: { amount: "1", unit: "किलो" } }));
+  assert.equal(m.itemsLabel(["पोळी", "ताक", "constructor"], { पोळी: { amount: 1.5, unit: "नग" } }), "पोळी (१.५\u00a0नग), ताक, constructor");
+});
+
+test("time and items are checked before the quantity step", () => {
+  assert.equal(m.mealError("13:05", ["पोळी"]), null);
+  assert.ok(m.mealError("", ["पोळी"]));
+  assert.ok(m.mealError("13:05", []));
+  assert.ok(m.mealError("13:05", ["x".repeat(61)]));
 });

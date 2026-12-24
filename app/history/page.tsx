@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Header } from "@/app/header";
 import { SavedMeal } from "@/app/saved-meal";
-import { listItems, listMeals } from "@/lib/db";
+import { listItems, listLastQuantities, listMeals } from "@/lib/db";
 import { addDays, istNow, mealLabel, relativeDateLabel, slotKey } from "@/lib/meals";
 import { currentUser } from "@/lib/session";
 
@@ -16,7 +16,9 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
   const days = Number.isInteger(asked) && asked > STEP && asked <= 36500 ? asked : STEP;
   const today = istNow().date;
   const from = addDays(today, 1 - days);
-  const [items, meals] = await Promise.all([listItems(), listMeals(user.id, from, today)]);
+  const [items, meals, lastQuantities] = await Promise.all([
+    listItems(), listMeals(user.id, from, today), listLastQuantities(user.id),
+  ]);
 
   return (
     <>
@@ -28,7 +30,7 @@ export default async function HistoryPage({ searchParams }: { searchParams: Prom
           <section key={slotKey(meal)} className="card saved">
             <h2>{mealLabel(meal.type)}</h2>
             <p className="day">{relativeDateLabel(meal.date, today)}</p>
-            <SavedMeal meal={meal} suggestions={items[meal.type]} />
+            <SavedMeal meal={meal} suggestions={items[meal.type]} lastQuantities={lastQuantities} />
           </section>
         ))}
         {from > user.joinedOn && (

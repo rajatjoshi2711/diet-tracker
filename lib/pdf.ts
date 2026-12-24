@@ -2,7 +2,7 @@ import path from "node:path";
 import PDFDocument from "pdfkit";
 import { FAMILY, familyLabel } from "../data/family.ts";
 import type { Meal } from "./db.ts";
-import { dateLabel, dayName, MEALS, timeLabel, toMarathiDigits } from "./meals.ts";
+import { dateLabel, dayName, itemsLabel, MEALS, timeLabel, toMarathiDigits } from "./meals.ts";
 
 const YELLOW = "#FFF200";
 const ORANGE = "#E77D22";
@@ -156,7 +156,7 @@ export async function mealsPdf(
   const rows = toRows(meals).map((row) => {
     const cells = MEALS.map(({ type }) => {
       const meal = row.meals.find((m) => m.type === type);
-      return meal && { time: timeLabel(meal.time), lines: wrap(meal.items.join(", "), mealWidth - PAD * 2) };
+      return meal && { time: timeLabel(meal.time), lines: wrap(itemsLabel(meal.items, meal.quantities), mealWidth - PAD * 2) };
     });
     return { ...row, cells, total: Math.max(2, ...cells.map((c) => (c ? c.lines.length + 1 : 1))) };
   });
