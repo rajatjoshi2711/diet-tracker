@@ -9,7 +9,7 @@ A Marathi web app for a family to record three meals a day: नाश्ता, 
 - After the items, a second step takes an optional quantity for each: a number and a unit (नग, वाटी, कुंडा, फोड, फळ, ग्लास). It starts with what the person last entered for that item. Quantities show in the history and the PDF.
 - If a family member already logged a meal, others can log the same meal, copy it and edit, or enter their own.
 - Saved meals can be edited or deleted on the नोंदी page. A deleted meal returns to the missed list.
-- Each person can download their own meals, or the whole family's in one file, between two dates as a PDF, using quick ranges or a calendar.
+- Each person can download their own meals, or the whole family's in one file, between two dates as a PDF, using quick ranges or a calendar. Ranges under 10 days use larger text.
 - Everyone enters the same PIN, then picks their name from a fixed list ([`data/family.ts`](data/family.ts)). They stay logged in on that device until they log out.
 
 Missed meals are counted from the day a person first picks their name.

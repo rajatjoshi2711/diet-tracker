@@ -12,10 +12,9 @@ const LINE = "#D9D5CC";
 
 const MARGIN = 28;
 const FOOTER = 16;
-const BODY = 9;
-const LEADING = 12.5;
-const PAD = 5;
-const ROW_PAD = 3.5;
+// Exports shorter than this have room to spare, so their text is larger.
+const LARGE_TEXT_UNDER_DAYS = 10;
+const LARGE_SCALE = 1.35;
 
 type Weight = "regular" | "bold";
 
@@ -43,6 +42,17 @@ export async function mealsPdf(
     title: string; family: boolean; from: string; to: string; meals: (Meal & { name: string })[];
   },
 ): Promise<Buffer> {
+  const days = (Date.parse(to) - Date.parse(from)) / 86_400_000 + 1;
+  const large = days < LARGE_TEXT_UNDER_DAYS;
+  const scale = large ? LARGE_SCALE : 1;
+  const BODY = 9 * scale;
+  const SMALL = 8 * scale;
+  const HEAD = 9.5 * scale;
+  const LEADING = 12.5 * scale;
+  const PAD = 5 * scale;
+  const ROW_PAD = 3.5 * scale;
+  const headHeight = 22 * scale;
+
   const regular = fontFile("poppins", "400Regular/Poppins_400Regular.ttf");
   const doc = new PDFDocument({
     size: "A4",
@@ -115,19 +125,19 @@ export async function mealsPdf(
   const pageWidth = doc.page.width;
   const bottom = doc.page.height - MARGIN - FOOTER;
   const inner = pageWidth - MARGIN * 2;
-  const dateWidth = 76;
+  const dateWidth = 76 * scale;
   const nameX = MARGIN + dateWidth;
-  const nameWidth = family ? 50 : 0;
+  const nameWidth = family ? 50 * scale : 0;
   const mealWidth = (inner - dateWidth - nameWidth) / 3;
   const columnX = (i: number) => nameX + nameWidth + i * mealWidth;
   let y = 0;
 
   const tableHead = () => {
-    doc.rect(MARGIN, y, inner, 22).fill(YELLOW);
-    draw("तारीख", MARGIN + PAD, y + 15, "bold", 9.5, BLACK);
-    if (family) draw("नाव", nameX + PAD, y + 15, "bold", 9.5, BLACK);
-    MEALS.forEach((m, i) => draw(m.label, columnX(i) + PAD, y + 15, "bold", 9.5, BLACK));
-    y += 22;
+    doc.rect(MARGIN, y, inner, headHeight).fill(YELLOW);
+    draw("तारीख", MARGIN + PAD, y + 15 * scale, "bold", HEAD, BLACK);
+    if (family) draw("नाव", nameX + PAD, y + 15 * scale, "bold", HEAD, BLACK);
+    MEALS.forEach((m, i) => draw(m.label, columnX(i) + PAD, y + 15 * scale, "bold", HEAD, BLACK));
+    y += headHeight;
   };
 
   // First page banner
@@ -136,9 +146,9 @@ export async function mealsPdf(
   doc.circle(MARGIN + 17, 32, 17).fill(YELLOW);
   doc.circle(MARGIN + 17, 32, 9.5).fill(ORANGE);
   draw("Diet Tracker", MARGIN + 46, 30, "bold", 19, YELLOW);
-  draw("जेवणाची नोंद", MARGIN + 46, 48, "regular", 10.5, "#FFFFFF");
+  draw("जेवणाची नोंद", MARGIN + 46, 48, "regular", large ? 12 : 10.5, "#FFFFFF");
   drawRight(title, pageWidth - MARGIN, 30, "bold", 14, "#FFFFFF");
-  drawRight(`${dateLabel(from, true)} ते ${dateLabel(to, true)}`, pageWidth - MARGIN, 48, "regular", 10, "#FFFFFF");
+  drawRight(`${dateLabel(from, true)} ते ${dateLabel(to, true)}`, pageWidth - MARGIN, 48, "regular", large ? 12 : 10, "#FFFFFF");
   y = 78;
   tableHead();
 
@@ -149,7 +159,7 @@ export async function mealsPdf(
     y = 20;
     tableHead();
   };
-  const top = 42;
+  const top = 20 + headHeight;
   const heightOf = (lines: number) => lines * LEADING + ROW_PAD * 2;
 
   const manyYears = from.slice(0, 4) !== to.slice(0, 4);
@@ -173,18 +183,18 @@ export async function mealsPdf(
         continue;
       }
       const count = Math.min(total - done, room);
-      const base = (i: number) => y + ROW_PAD + 9 + i * LEADING;
+      const base = (i: number) => y + ROW_PAD + BODY + i * LEADING;
       // The date is repeated when a day carries on to a new page.
       if ((firstOfDay && done === 0) || y === top) {
         draw(dateLabel(date), MARGIN + PAD, base(0), "bold", BODY, BLACK);
-        draw(manyYears ? `${dayName(date)}, ${toMarathiDigits(date.slice(0, 4))}` : dayName(date), MARGIN + PAD, base(1), "regular", 8, MUTED);
+        draw(manyYears ? `${dayName(date)}, ${toMarathiDigits(date.slice(0, 4))}` : dayName(date), MARGIN + PAD, base(1), "regular", SMALL, MUTED);
       }
       if (family && done === 0) draw(familyLabel(name) ?? name, nameX + PAD, base(0), "bold", BODY, BLACK);
       cells.forEach((cell, c) => {
         const all = cell ? [cell.time, ...cell.lines] : ["-"];
         all.slice(done, done + count).forEach((line, i) => {
           const isTime = Boolean(cell) && done + i === 0;
-          draw(line, columnX(c) + PAD, base(i), isTime ? "bold" : "regular", isTime ? 8 : BODY, cell && !isTime ? BLACK : MUTED);
+          draw(line, columnX(c) + PAD, base(i), isTime ? "bold" : "regular", isTime ? SMALL : BODY, cell && !isTime ? BLACK : MUTED);
         });
       });
       done += count;
@@ -201,8 +211,8 @@ export async function mealsPdf(
   for (let i = 0; i < count; i++) {
     doc.switchToPage(i);
     const line = doc.page.height - MARGIN;
-    draw("Diet Tracker", MARGIN, line, "bold", 8, BLACK);
-    drawRight(toMarathiDigits(`पान ${i + 1} / ${count}`), pageWidth - MARGIN, line, "regular", 8, MUTED);
+    draw("Diet Tracker", MARGIN, line, "bold", SMALL, BLACK);
+    drawRight(toMarathiDigits(`पान ${i + 1} / ${count}`), pageWidth - MARGIN, line, "regular", SMALL, MUTED);
   }
   doc.end();
   return finished;
